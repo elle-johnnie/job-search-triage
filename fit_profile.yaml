@@ -1,0 +1,36 @@
+# Your fit profile. score.py reads this to rank job alert listings.
+# Tune it as you learn what you actually click on.
+
+location:
+  remote_ok: true
+  # Non-remote roles are kept only if they are in one of these places.
+  local_areas: ["Wenatchee", "East Wenatchee", "Chelan"]
+
+level:
+  sweet_spot: ["II", "mid", "mid-level", "intermediate"]
+  stretch: ["senior", "sr"]
+  exclude: ["staff", "principal", "lead", "director", "manager", "junior", "jr", "intern", "entry"]
+
+domains:
+  strong:
+    - recommendations
+    - recommender
+    - personalization
+    - search
+    - ranking
+    - ml platform
+    - data platform
+    - data pipeline
+    - distributed systems
+    - health
+    - telematics
+    - ev
+  penalize:
+    - frontend
+    - ios
+    - android
+    - it services
+    - help desk
+
+# Companies that repost other employers' jobs. Flag rather than drop.
+aggregators: ["wiraa", "taskverse"]

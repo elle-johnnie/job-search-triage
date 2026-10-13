@@ -1,0 +1,21 @@
+# Secrets and personal data: never commit these
+.env
+credentials.json
+token.json
+data/
+evals/data/*
+!evals/data/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Web view
+web/node_modules/
+web/dist/

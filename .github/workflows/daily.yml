@@ -1,0 +1,75 @@
+name: daily-triage
+
+on:
+  schedule:
+    # GitHub cron is UTC only. 14:45 UTC is 7:45am Pacific during daylight time
+    # and 6:45am in winter. Scheduled runs can also start several minutes late.
+    - cron: "45 14 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Days of email to ingest"
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-triage
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+      GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+      GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+      JOBTRIAGE_DB: data/jobtriage.db
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install .
+
+      # Runners are ephemeral, so the database rides along in the Actions cache.
+      # If the cache is ever evicted, ingest rebuilds from Gmail (bump --days).
+      - name: Restore database
+        uses: actions/cache/restore@v4
+        with:
+          path: data/jobtriage.db
+          key: jobtriage-db-${{ github.run_id }}
+          restore-keys: jobtriage-db-
+
+      - name: Ingest and classify
+        run: |
+          jobtriage ingest --days "${{ inputs.days || '3' }}"
+          jobtriage classify --classifier llm
+
+      - name: Build digest
+        run: jobtriage digest --classifier llm --out out/digest.md
+
+      # Email content must never land in logs of a public repo. Only publish the
+      # digest to the run summary when the repo is private.
+      - name: Publish digest (private repos only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/${{ github.repository }}" --jq .private)" = "true" ]; then
+            cat out/digest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Public repo: digest not published to logs."
+          fi
+
+      - name: Save database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/jobtriage.db
+          key: jobtriage-db-${{ github.run_id }}
