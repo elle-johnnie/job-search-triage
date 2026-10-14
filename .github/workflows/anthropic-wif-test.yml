@@ -22,7 +22,7 @@ jobs:
             const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
             for (const k of ['sub', 'aud', 'repository_owner', 'ref']) {
               core.info(`${k}: ${claims[k]}`);
-            }S
+            }
       - name: Exchange for an Anthropic access token
         run: |
           curl -sS https://api.anthropic.com/v1/oauth/token \
