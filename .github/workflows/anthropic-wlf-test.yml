@@ -14,6 +14,16 @@ jobs:
             const token = await core.getIDToken('https://api.anthropic.com');
             core.setSecret(token);
             core.exportVariable('JWT', token);
+            - name: Show OIDC claims (debug, remove after)
+      - name: Show OIDC claims (debug, remove after)  
+        run: |
+          python3 - <<'EOF'
+          import base64, json, os
+          payload = open(os.environ["ANTHROPIC_IDENTITY_TOKEN_FILE"]).read().split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          for k in ("sub", "aud", "repository_owner", "ref"):
+              print(f"{k}: {claims.get(k)}")
+          EOF      
       - name: Exchange for an Anthropic access token
         run: |
           curl -sS https://api.anthropic.com/v1/oauth/token \
