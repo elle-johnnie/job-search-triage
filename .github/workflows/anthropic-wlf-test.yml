@@ -14,7 +14,6 @@ jobs:
             const token = await core.getIDToken('https://api.anthropic.com');
             core.setSecret(token);
             core.exportVariable('JWT', token);
-            - name: Show OIDC claims (debug, remove after)
       - name: Show OIDC claims (debug, remove after)  
         run: |
           python3 - <<'EOF'
