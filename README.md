@@ -37,7 +37,7 @@ Search the code for `TODO(LJ)` to find each one.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env   # add ANTHROPIC_API_KEY
+cp .env.example .env   # (OPTIONAL) add ANTHROPIC_API_KEY
 pytest
 ```
 
