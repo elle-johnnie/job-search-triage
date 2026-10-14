@@ -14,7 +14,7 @@ jobs:
             const token = await core.getIDToken('https://api.anthropic.com');
             core.setSecret(token);
             core.exportVariable('JWT', token);
-      - name: Exchange for an Anthropic access token
+      - name: Exchange for an Anthropic accesstoken
         run: |
           curl -sS https://api.anthropic.com/v1/oauth/token \
             -H "content-type: application/json" \
