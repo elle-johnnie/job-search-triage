@@ -65,9 +65,45 @@ jobtriage tally
 
 ### 4. Scheduled runs on GitHub Actions
 
-Run `jobtriage auth --print-secrets` and add `GMAIL_CLIENT_ID`,
-`GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and `ANTHROPIC_API_KEY` as
-repository secrets.
+CI uses two kinds of credentials: a Gmail refresh token (secret) and workload
+identity federation for the Claude API (no secret at all).
+
+**Gmail.** Run `jobtriage auth --print-secrets` and add `GMAIL_CLIENT_ID`,
+`GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` as repository **secrets**.
+
+**Claude API (workload identity federation).** GitHub issues the job a
+short-lived OIDC token, which the Anthropic SDK exchanges for a short-lived
+Claude access token. There is no API key to store or rotate.
+
+1. In the Claude Console, open **Settings → Workload identity → Connect
+   workload** and choose **GitHub Actions**. The wizard creates a federation
+   issuer, a service account, and a federation rule.
+2. Scope the rule to this repo's main branch only:
+   - `subject_prefix`: `repo:<your-user>/<this-repo>:ref:refs/heads/main`
+   - `audience`: `https://api.anthropic.com`
+   - claims: `repository_owner: <your-user>`
+
+   A broader prefix (for example without the `ref`) also matches pull requests
+   from forks, which would let anyone who opens a PR mint a token.
+3. Add these as repository **variables** (not secrets; they are identifiers):
+   `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_FEDERATION_RULE_ID`,
+   `ANTHROPIC_SERVICE_ACCOUNT_ID`, `ANTHROPIC_WORKSPACE_ID`.
+4. Do **not** add an `ANTHROPIC_API_KEY` secret. The SDK prefers an API key
+   over federation, so a leftover key silently wins. The workflow fails fast if
+   one is set.
+
+Token lifetimes: GitHub's OIDC token lasts about 5 minutes, so the workflow
+fetches it immediately before the classify step. The Claude access token lasts
+for the rule's `token_lifetime_seconds`. Daily runs finish well inside the
+default, but a large backfill (`--days 60` with the LLM classifier) can outlast
+it; raise the lifetime on the rule, or run the backfill locally with an API key.
+
+Debugging: every federation failure returns a generic `401 Authentication
+failed`. The real reason (usually a subject mismatch) is in the Console under
+Workload identity → authentication history.
+
+Local runs keep using `ANTHROPIC_API_KEY` from `.env`; there's no OIDC issuer on
+your laptop.
 
 **Keep this repo private while it runs on your real inbox.** The database lives
 in the Actions cache, and pull requests from forks of a public repo can restore
@@ -80,6 +116,8 @@ public repo with the code only (no Actions history, no cache).
   id, so a lost database is rebuilt with `ingest --days 90`. This is what makes
   storing the DB in an evictable cache acceptable.
 - **Read-only by construction.** The only OAuth scope is `gmail.readonly`.
+- **No long-lived LLM credentials in CI.** The Claude API is reached through
+  workload identity federation scoped to this repo's main branch.
 - **Baseline first.** The keyword classifier exists to give the LLM a number to
   beat. See `evals/README.md`.
 - **Dedup by normalized key.** LinkedIn resends roles and Workday sends two

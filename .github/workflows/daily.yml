@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # lets the job request a GitHub OIDC token for Claude API federation
 
 concurrency:
   group: daily-triage
@@ -23,7 +24,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Claude API auth via workload identity federation: no API key secret.
+      # Do NOT also set ANTHROPIC_API_KEY here; the SDK prefers a key over
+      # federation, so a leftover key silently wins. These IDs are not secret,
+      # so they live in repository variables.
+      ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+      ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ github.workspace }}/.oidc/anthropic.jwt
       GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
       GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
       GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
@@ -47,10 +56,31 @@ jobs:
           key: jobtriage-db-${{ github.run_id }}
           restore-keys: jobtriage-db-
 
-      - name: Ingest and classify
+      - name: Ingest
+        run: jobtriage ingest --days "${{ inputs.days || '3' }}"
+
+      # GitHub's OIDC token expires in about 5 minutes, so fetch it right before
+      # the step that calls Claude, not at the start of the job. The SDK exchanges
+      # it for a Claude access token and re-reads this file when refreshing.
+      - name: Fetch OIDC token for Claude API
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const path = process.env.ANTHROPIC_IDENTITY_TOKEN_FILE;
+            fs.mkdirSync(require('path').dirname(path), { recursive: true });
+            const token = await core.getIDToken('https://api.anthropic.com');
+            fs.writeFileSync(path, token, { mode: 0o600 });
+
+      - name: Fail if an API key would override federation
         run: |
-          jobtriage ingest --days "${{ inputs.days || '3' }}"
-          jobtriage classify --classifier llm
+          if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "::error::ANTHROPIC_API_KEY is set and would take precedence over federation."
+            exit 1
+          fi
+
+      - name: Classify
+        run: jobtriage classify --classifier llm
 
       - name: Build digest
         run: jobtriage digest --classifier llm --out out/digest.md
