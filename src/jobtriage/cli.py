@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -81,30 +80,42 @@ def cmd_tally(args, settings) -> int:
 
 
 def cmd_label_export(args, settings) -> int:
+    from .evals import default_labels_path, load_labels, write_label_rows
+
+    existing_path = Path(args.labels) if args.labels else default_labels_path()
+    existing = load_labels(existing_path) if existing_path.exists() else {}
     conn = store.connect(settings.db_path)
+    rows = [{"message_id": r["id"], "label": existing.get(r["id"], ""), "sender": r["sender"],
+             "subject": r["subject"], "snippet": r["snippet"]}
+            for r in conn.execute("SELECT id, sender, subject, snippet FROM messages "
+                                  "ORDER BY date DESC")]
     out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    rows = conn.execute("SELECT id, sender, subject, snippet FROM messages ORDER BY date DESC")
-    with out.open("w") as f:
-        for r in rows:
-            f.write(json.dumps({"message_id": r["id"], "sender": r["sender"],
-                                "subject": r["subject"], "snippet": r["snippet"],
-                                "label": ""}) + "\n")
-    print(f"Wrote {out}. Fill in 'label', save as labeled.jsonl, then run `jobtriage eval`.")
+    write_label_rows(out, rows)
+    carried = sum(1 for r in rows if r["label"])
+    print(f"Wrote {len(rows)} rows to {out} ({carried} labels carried over from "
+          f"{existing_path if existing else 'nothing'}).")
+    print(f"Fill in 'label', save as {out.with_name('labeled' + out.suffix)}, "
+          "then run `jobtriage eval`.")
     return 0
 
 
 def cmd_eval(args, settings) -> int:
     from .classify import get_classifier
-    from .evals import compute_metrics, load_labels, render_report
+    from .evals import Miss, compute_metrics, default_labels_path, load_labels, render_report
 
-    labels = load_labels(Path(args.labels))
-    if not labels:
-        print(f"No labeled rows in {args.labels}.", file=sys.stderr)
+    labels_path = Path(args.labels) if args.labels else default_labels_path()
+    if not labels_path.exists():
+        print(f"No label file at {labels_path}. Run `jobtriage label-export` first.",
+              file=sys.stderr)
         return 1
+    labels = load_labels(labels_path)
+    if not labels:
+        print(f"No labeled rows in {labels_path}.", file=sys.stderr)
+        return 1
+    print(f"Labels: {labels_path}", file=sys.stderr)
     conn = store.connect(settings.db_path)
     classifier = get_classifier(args.classifier, settings.model)
-    pairs = []
+    pairs, misses = [], []
     for message_id, expected in labels.items():
         row = conn.execute("SELECT * FROM messages WHERE id = ?", (message_id,)).fetchone()
         if row is None:
@@ -113,7 +124,9 @@ def cmd_eval(args, settings) -> int:
         # Classify fresh rather than reading stored results, so prompt edits are measured.
         predicted = classifier.classify(store.row_to_message(row)).category.value
         pairs.append((expected, predicted))
-    print(render_report(classifier.name, *compute_metrics(pairs)))
+        if predicted != expected:
+            misses.append(Miss(message_id, expected, predicted, row["subject"] or ""))
+    print(render_report(classifier.name, *compute_metrics(pairs), misses))
     return 0
 
 
@@ -146,12 +159,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_tally)
 
     p = sub.add_parser("label-export", help="Export messages for hand-labeling")
-    p.add_argument("--out", default="evals/data/to_label.jsonl")
+    p.add_argument("--out", default="evals/data/to_label.csv",
+                   help="Output file; .csv or .jsonl by extension")
+    p.add_argument("--labels", help="Existing labels to carry over "
+                   "(default: evals/data/labeled.csv, else labeled.jsonl)")
     p.set_defaults(func=cmd_label_export)
 
     p = sub.add_parser("eval", help="Score a classifier against labeled emails")
     p.add_argument("--classifier", choices=["baseline", "llm"], default="baseline")
-    p.add_argument("--labels", default="evals/data/labeled.jsonl")
+    p.add_argument("--labels", help="Label file, .csv or .jsonl "
+                   "(default: evals/data/labeled.csv, else labeled.jsonl)")
     p.set_defaults(func=cmd_eval)
     return parser
 
