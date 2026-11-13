@@ -21,17 +21,21 @@ SYSTEM_PROMPT = """You classify emails from a software engineer's job search inb
 Categories:
 - job_alert: automated job recommendations or alerts listing one or more open roles
 - application_confirmation: an employer confirming it received an application
-- rejection: an employer declining the candidate, even if politely worded
+- rejection: an employer declining the candidate
 - moved_forward: the candidate advances to a new stage, such as an invitation to a
-  recruiter call, interview, or assessment
+  recruiter call, phone screen, interview, or technical assessment/screening (OA)
 - interview_scheduling: logistics for a stage already offered, such as proposed times,
   booking links, calendar invites, confirmations, reschedules, and reminders
-- recruiter_outreach: a person reaching out first about a role
+- recruiter_outreach: a person reaching out first about a role or requesting a resume specifically
 - other: anything else (newsletters, webinars, marketing)
 
-moved_forward vs interview_scheduling: if the email moves the candidate to a new stage,
-it is moved_forward, even when it also includes a booking link. If it only arranges or
-rearranges the time for a stage already offered, it is interview_scheduling.
+moved_forward vs interview_scheduling: If the email moves the candidate to a new stage,
+it is moved_forward, even when it also includes a booking link. If it is part of an email thread,
+or a reply that confirms, arranges, or rearranges the time for a stage already offered, it is 
+interview_scheduling.
+
+application_confirmation vs rejection: A rejection email may be politely worded and convey both gratitude 
+for applying and regret about closing the role, filling the role, or moving forward with other candidates
 
 Extract the employer and job title when the email is about a specific application.
 For job_alert, list every role in the email. Use null for anything not stated.
@@ -46,8 +50,10 @@ TOOL = {
             "category": {"type": "string", "enum": [c.value for c in Category]},
             "company": {"type": ["string", "null"]},
             "title": {"type": ["string", "null"]},
-            "req_id": {"type": ["string", "null"],
-                       "description": "Requisition or job reference ID, if shown"},
+            "req_id": {
+                "type": ["string", "null"],
+                "description": "Requisition or job reference ID, if shown",
+            },
             "listings": {
                 "type": "array",
                 "description": "Roles listed in a job alert. Empty for other categories.",
@@ -82,8 +88,10 @@ class LLMClassifier:
         self.model = model or os.environ.get("JOBTRIAGE_MODEL", "claude-haiku-5-5")
 
     def classify(self, msg: EmailMessage) -> Classification:
-        content = (f"From: {msg.sender}\nSubject: {msg.subject}\nDate: {msg.date:%Y-%m-%d}\n\n"
-                   f"{msg.body[:MAX_BODY_CHARS] or msg.snippet}")
+        content = (
+            f"From: {msg.sender}\nSubject: {msg.subject}\nDate: {msg.date:%Y-%m-%d}\n\n"
+            f"{msg.body[:MAX_BODY_CHARS] or msg.snippet}"
+        )
         response = self.client.messages.create(
             model=self.model,
             max_tokens=2048,
