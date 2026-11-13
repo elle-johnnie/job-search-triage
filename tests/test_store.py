@@ -52,3 +52,15 @@ def test_late_arriving_confirmation_does_not_downgrade(conn):
         store.save_classification(conn, Classification(msg.id, "baseline", cat,
                                                        company="Acme", title="SWE II"), msg)
     assert conn.execute("SELECT status FROM applications").fetchone()["status"] == "moved_forward"
+
+
+def test_scheduling_marks_application_moved_forward(conn):
+    applied = make_msg("a1", "x@ashbyhq.com", "Thanks for applying")
+    sched = make_msg("a2", "sam@example.com", "Thursday works")
+    store.save_message(conn, applied)
+    store.save_message(conn, sched)
+    for msg, cat in [(applied, Category.APPLICATION_CONFIRMATION),
+                     (sched, Category.INTERVIEW_SCHEDULING)]:
+        store.save_classification(conn, Classification(msg.id, "baseline", cat,
+                                                       company="Example", title="Engineer II"), msg)
+    assert conn.execute("SELECT status FROM applications").fetchone()["status"] == "moved_forward"

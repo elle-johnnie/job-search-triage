@@ -131,6 +131,8 @@ def save_classification(conn: sqlite3.Connection, c: Classification, msg: EmailM
             Category.APPLICATION_CONFIRMATION: "applied",
             Category.REJECTION: "rejected",
             Category.MOVED_FORWARD: "moved_forward",
+            # Scheduling implies an offered stage; the status rank keeps this idempotent.
+            Category.INTERVIEW_SCHEDULING: "moved_forward",
         }.get(c.category)
         if status:
             _upsert_application(conn, c, status, seen)

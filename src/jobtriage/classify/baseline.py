@@ -23,11 +23,19 @@ CONFIRMATION = re.compile(
     r"we(?:'|’)ve received your application|application was sent",
     re.IGNORECASE,
 )
-MOVED_FORWARD = re.compile(
-    r"assessment|coding challenge|hackerrank|codesignal|schedule (?:a|an|your)|"
-    r"interview|next step",
+# Strong signals of a new stage; checked before scheduling so an invite that also
+# carries a booking link still counts as moving forward.
+STAGE_ADVANCE = re.compile(
+    r"assessment|coding challenge|hackerrank|codesignal|invite you|"
+    r"next (?:step|round|stage)",
     re.IGNORECASE,
 )
+SCHEDULING = re.compile(
+    r"reschedul|calendly|goodtime|availability|time slots?|calendar invit|"
+    r"^invitation:|(?:interview|call) (?:is )?confirmed|confirm(?:ing)? your",
+    re.IGNORECASE | re.MULTILINE,
+)
+MOVED_FORWARD = re.compile(r"schedule (?:a|an|your)|interview", re.IGNORECASE)
 NO_REPLY = re.compile(r"no-?reply|donotreply|notifications?@", re.IGNORECASE)
 
 # "Software Engineer II at Indeed" (LinkedIn) / "Software Engineer II @ Indeed" (Indeed)
@@ -53,6 +61,10 @@ class BaselineClassifier:
             category = Category.REJECTION
         elif CONFIRMATION.search(text):
             category = Category.APPLICATION_CONFIRMATION
+        elif STAGE_ADVANCE.search(text):
+            category = Category.MOVED_FORWARD
+        elif SCHEDULING.search(text):
+            category = Category.INTERVIEW_SCHEDULING
         elif MOVED_FORWARD.search(text):
             category = Category.MOVED_FORWARD
         elif not NO_REPLY.search(sender):

@@ -42,3 +42,16 @@ def test_human_sender_is_outreach():
     c = clf.classify(make_msg("6", "Jordan <jordan@example.com>", "Quick question",
                               "Saw your profile and wanted to connect about a role."))
     assert c.category is Category.RECRUITER_OUTREACH
+
+
+def test_reschedule_is_scheduling():
+    c = clf.classify(make_msg("7", "Sam <sam@example.com>", "Re: Interview with Example",
+                              "Could we reschedule to Thursday? Here are a few time slots."))
+    assert c.category is Category.INTERVIEW_SCHEDULING
+
+
+def test_invite_with_booking_link_moves_forward():
+    c = clf.classify(make_msg("8", "Sam <sam@example.com>", "Next steps with Example",
+                              "We'd like to invite you to a technical interview. "
+                              "Please share your availability."))
+    assert c.category is Category.MOVED_FORWARD

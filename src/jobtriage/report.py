@@ -32,13 +32,35 @@ def _messages_by_category(conn: sqlite3.Connection, classifier: str, categories:
     ))
 
 
+def _interview_activities(conn: sqlite3.Connection, classifier: str, start: datetime,
+                          end: datetime) -> list[sqlite3.Row]:
+    """One interview activity per employer per week.
+
+    An interview process sends an invite plus several scheduling emails; counting each
+    one would inflate the ESD tally. Employers without an extracted company name are
+    keyed by sender instead.
+    """
+    rows = _messages_by_category(conn, classifier, ["moved_forward", "interview_scheduling"],
+                                 start.isoformat())
+    seen, activities = set(), []
+    for r in rows:
+        if datetime.fromisoformat(r["date"]) > end:
+            continue
+        key = (r["company"] or r["sender"]).strip().lower()
+        if key not in seen:
+            seen.add(key)
+            activities.append(r)
+    return activities
+
+
 def render_digest(conn: sqlite3.Connection, classifier: str, profile: dict,
                   since: datetime) -> str:
     since_iso = since.isoformat()
     lines = [f"# Job digest ({datetime.now(PACIFIC):%a %b %d})", ""]
 
-    actions = _messages_by_category(conn, classifier, ["moved_forward", "recruiter_outreach"],
-                                    since_iso)
+    actions = _messages_by_category(
+        conn, classifier, ["moved_forward", "interview_scheduling", "recruiter_outreach"],
+        since_iso)
     lines.append("## Action needed")
     lines += [f"- **{r['company'] or r['sender']}**: {r['subject']}" for r in actions] or [
         "- Nothing needs a reply today"]
@@ -68,7 +90,7 @@ def render_tally(conn: sqlite3.Connection, classifier: str, now: datetime) -> st
            WHERE applied_on >= ? AND applied_on <= ? ORDER BY applied_on""",
         (start.isoformat(), end.isoformat()),
     ))
-    interviews = _messages_by_category(conn, classifier, ["moved_forward"], start.isoformat())
+    interviews = _interview_activities(conn, classifier, start, end)
 
     count = len(rows) + len(interviews)
     remaining = max(0, REQUIRED_WEEKLY_ACTIVITIES - count)
