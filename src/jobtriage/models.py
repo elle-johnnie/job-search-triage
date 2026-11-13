@@ -13,9 +13,11 @@ class Category(StrEnum):
     JOB_ALERT = "job_alert"  # LinkedIn/Indeed alerts and recommendations
     APPLICATION_CONFIRMATION = "application_confirmation"  # "Thanks for applying"
     REJECTION = "rejection"  # "We've decided to move forward with other candidates"
-    MOVED_FORWARD = "moved_forward"  # Interview invite, assessment, scheduling
+    MOVED_FORWARD = "moved_forward"  # Advances to a new stage: interview or assessment invite
     RECRUITER_OUTREACH = "recruiter_outreach"  # A human reaching out first
     OTHER = "other"  # Newsletters, webinars, anything not actionable
+    # Logistics for a stage already offered: times, confirmations, reschedules, reminders
+    INTERVIEW_SCHEDULING = "interview_scheduling"
 
 
 @dataclass(frozen=True)

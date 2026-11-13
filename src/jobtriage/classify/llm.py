@@ -22,9 +22,16 @@ Categories:
 - job_alert: automated job recommendations or alerts listing one or more open roles
 - application_confirmation: an employer confirming it received an application
 - rejection: an employer declining the candidate, even if politely worded
-- moved_forward: interview invites, assessments, scheduling, or any next step
+- moved_forward: the candidate advances to a new stage, such as an invitation to a
+  recruiter call, interview, or assessment
+- interview_scheduling: logistics for a stage already offered, such as proposed times,
+  booking links, calendar invites, confirmations, reschedules, and reminders
 - recruiter_outreach: a person reaching out first about a role
 - other: anything else (newsletters, webinars, marketing)
+
+moved_forward vs interview_scheduling: if the email moves the candidate to a new stage,
+it is moved_forward, even when it also includes a booking link. If it only arranges or
+rearranges the time for a stage already offered, it is interview_scheduling.
 
 Extract the employer and job title when the email is about a specific application.
 For job_alert, list every role in the email. Use null for anything not stated.
