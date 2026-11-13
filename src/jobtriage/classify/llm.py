@@ -37,6 +37,23 @@ interview_scheduling.
 application_confirmation vs rejection: A rejection email may be politely worded and convey both gratitude 
 for applying and regret about closing the role, filling the role, or moving forward with other candidates
 
+Examples of application_confirmation vs rejection:
+- Subject: Your application to Blob4U
+  Body: Thank you for applying ... we've decided to move forward with other candidates.
+  → rejection
+
+- Subject: Update on Software Engineer (R-4821)
+  Body: Thanks for your interest in Globex! This position has been filled.
+  We'll keep your resume on file for future openings.
+  → rejection
+
+- Subject: We received your application
+  Body: Thank you for applying to SpaceFace. Our team will review your
+  application and reach out if there's a match.
+  → application_confirmation
+
+
+
 Extract the employer and job title when the email is about a specific application.
 For job_alert, list every role in the email. Use null for anything not stated.
 Never guess a company or title that is not in the email."""
