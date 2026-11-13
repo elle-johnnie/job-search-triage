@@ -1,8 +1,6 @@
 """LLM classifier using the Claude API with a forced tool call for structured output.
-
-This is one of the interesting parts. The plumbing works; the prompt is a first
-draft. Iterate on SYSTEM_PROMPT against your eval set and keep notes on what
-changed and why (that history makes a great interview story).
+Iterate on this prompt using `jobtriage eval --classifier llm` to derive
+classifier accuracy against the baseline (regex) using manually labelled emails.
 """
 
 from __future__ import annotations
@@ -11,11 +9,6 @@ import os
 
 from ..models import Category, Classification, EmailMessage, JobListing
 
-# TODO(LJ): Iterate on this prompt using `jobtriage eval --classifier llm`.
-# Ideas to try, one at a time, measuring each:
-#   - Few-shot examples of the confusing cases (rejections that open with "thank you")
-#   - Telling it about aggregators that repost other companies' jobs
-#   - Asking for a short rationale field before the category (often helps accuracy)
 SYSTEM_PROMPT = """You classify emails from a software engineer's job search inbox.
 
 Categories:
