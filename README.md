@@ -105,10 +105,7 @@ Workload identity → authentication history.
 Local runs keep using `ANTHROPIC_API_KEY` from `.env`; there's no OIDC issuer on
 your laptop.
 
-**Keep this repo private while it runs on your real inbox.** The database lives
-in the Actions cache, and pull requests from forks of a public repo can restore
-caches from the base branch. When you want it in your portfolio, publish a fresh
-public repo with the code only (no Actions history, no cache).
+Safe to make public: credentials, the database, and eval labels are gitignored or live in the Actions cache.
 
 ## Design notes
 
