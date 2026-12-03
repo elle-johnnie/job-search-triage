@@ -106,6 +106,7 @@ Workload identity → authentication history.
 Local runs keep using `ANTHROPIC_API_KEY` from `.env`; there's no OIDC issuer on
 your laptop.
 
+Safe to make public: credentials, the database, and eval labels are gitignored or live in the Actions cache.
 
 
 ## Design notes
