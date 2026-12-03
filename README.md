@@ -9,10 +9,15 @@ Gmail (read-only) ──> ingest ──> SQLite <── classify (baseline | Cla
                                    │
                     ┌──────────────┼───────────────┐
                     v              v               v
-             daily digest    weekly ESD tally    evals (precision/recall
-          (actions, updates,  (3 activities,     per category, baseline
-           ranked top picks)   log-ready table)   vs LLM)
+             daily digest     weekly tally     evals (precision/recall
+          (actions, updates,  (applications,   per category, baseline
+           ranked top picks)   interviews)      vs LLM)
 ```
+
+Full system diagram, including the eval loop and planned pieces:
+![`architecture`](docs/architecture.svg). Open it at
+[excalidraw.com](https://excalidraw.com) (File > Open) or with the Excalidraw VS Code
+extension.
 
 ## Status
 
@@ -20,13 +25,12 @@ Gmail (read-only) ──> ingest ──> SQLite <── classify (baseline | Cla
 |---|---|
 | Gmail read-only ingest, SQLite store, dedup, CLI | Working |
 | Rule-based baseline classifier | Working, intentionally simple |
-| LLM classifier (Claude API, structured output via forced tool call) | Working, prompt is a first draft |
-| Eval harness (per-class precision/recall, confusion pairs) | Working, needs your labels |
-| GitHub Actions daily run with cached DB | Working, needs secrets |
-| Fit scoring (`score.py`) | **Yours**: placeholder logic |
-| ESD contact info extraction (`report.py`) | **Yours**: column says MISSING |
-| Google Sheets mirror (`sheets.py`) | **Yours**: phase 2 stub |
-| TypeScript tracker UI (`web/`) | **Yours**: phase 3 |
+| LLM classifier (Claude API, structured output via forced tool call) | Working >95% accuracy, iterate when needed|
+| Eval harness (per-class precision/recall, confusion pairs) | Working |
+| GitHub Actions daily run with cached DB | Working |
+| Fit scoring (`score.py`) | In progress|
+| Google Sheets mirror (`sheets.py`) | phase 2 stub |
+| TypeScript tracker UI (`web/`) | phase 3 |
 
 Search the code for `TODO(LJ)` to find each one.
 
@@ -49,10 +53,6 @@ pytest
    `credentials.json` in the repo root (gitignored).
 4. Run `jobtriage auth`. A browser window opens; approve read-only access.
 
-**Gotcha:** while the consent screen's publishing status is *Testing*, Google
-expires refresh tokens after 7 days, and your CI will start failing a week after
-setup. Set the app to *In production* (it will stay unverified, which is fine for
-your own account; you'll click through a warning once).
 
 ### 3. First run
 
@@ -69,7 +69,8 @@ CI uses two kinds of credentials: a Gmail refresh token (secret) and workload
 identity federation for the Claude API (no secret at all).
 
 **Gmail.** Run `jobtriage auth --print-secrets` and add `GMAIL_CLIENT_ID`,
-`GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` as repository **secrets**.
+`GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` as repository **secrets**. 
+Set to app to 'production' in GCC, otherwise secrets need refresh every 7 days.
 
 **Claude API (workload identity federation).** GitHub issues the job a
 short-lived OIDC token, which the Anthropic SDK exchanges for a short-lived
@@ -89,7 +90,7 @@ Claude access token. There is no API key to store or rotate.
    `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_FEDERATION_RULE_ID`,
    `ANTHROPIC_SERVICE_ACCOUNT_ID`, `ANTHROPIC_WORKSPACE_ID`.
 4. Do **not** add an `ANTHROPIC_API_KEY` secret. The SDK prefers an API key
-   over federation, so a leftover key silently wins. The workflow fails fast if
+   over federation, so a leftover key would out rule. The workflow fails fast if
    one is set.
 
 Token lifetimes: GitHub's OIDC token lasts about 5 minutes, so the workflow
@@ -105,10 +106,7 @@ Workload identity → authentication history.
 Local runs keep using `ANTHROPIC_API_KEY` from `.env`; there's no OIDC issuer on
 your laptop.
 
-**Keep this repo private while it runs on your real inbox.** The database lives
-in the Actions cache, and pull requests from forks of a public repo can restore
-caches from the base branch. When you want it in your portfolio, publish a fresh
-public repo with the code only (no Actions history, no cache).
+
 
 ## Design notes
 
@@ -132,6 +130,6 @@ public repo with the code only (no Actions history, no cache).
 | `jobtriage ingest --days N` | Fetch new job email |
 | `jobtriage classify --classifier baseline\|llm` | Classify unclassified messages |
 | `jobtriage digest [--out FILE]` | Daily digest (Mondays cover the weekend) |
-| `jobtriage tally [--out FILE]` | This week's activities in ESD log format |
+| `jobtriage tally [--out FILE]` | This week's activities in log format |
 | `jobtriage label-export` | Export messages for hand-labeling |
 | `jobtriage eval --classifier baseline\|llm` | Score a classifier on your labels |

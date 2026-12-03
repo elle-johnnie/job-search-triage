@@ -34,4 +34,4 @@ Labeling tips:
 - Keep a changelog of prompt versions and their scores. "v3 added two few-shot
   rejections, recall 0.71 to 0.94" is an interview answer.
 
-`evals/data/` is gitignored because it contains your real email.
+`evals/data/` is gitignored because it contains real email.
